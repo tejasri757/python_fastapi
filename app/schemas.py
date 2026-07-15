@@ -36,8 +36,8 @@ class FilteredUserResponse(UserBaseSchema):
 
 
 class PostBaseSchema(BaseModel):
-    title: str
-    content: str
+    title: constr(min_length=1)
+    content: constr(min_length=1)
     category: str
     image: str
     user_id: uuid.UUID | None = None
