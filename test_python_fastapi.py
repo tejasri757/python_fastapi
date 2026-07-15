@@ -372,16 +372,11 @@ class TestCreatePost:
         assert resp.status_code == 422
 
     def test_empty_fields_returns_422(self, client, db):
-        """Empty strings should be rejected. Currently the schema has no
-        min_length constraint, so empty values are accepted -> documents the
-        missing-input-validation gap."""
+        """Empty title/content must be rejected by the schema min_length rule."""
         make_user(db, email="creator@example.com")
         headers = auth_headers(client, "creator@example.com")
-        payload = {"title": "", "content": "", "category": "", "image": ""}
+        payload = {"title": "", "content": "", "category": "news", "image": "x.png"}
         resp = client.post("/api/posts/", json=payload, headers=headers)
-        if resp.status_code == 201:
-            pytest.xfail("GAP (Medium): schema accepts empty strings for post "
-                         "fields (no min_length validation).")
         assert resp.status_code == 422
 
 
@@ -401,9 +396,6 @@ class TestUpdatePost:
         resp = client.put(f"/api/posts/{uuid.uuid4()}", json={"title": "x"})
         assert resp.status_code == 401
 
-    @pytest.mark.xfail(reason="BUG (High): update_post raises HTTPException with "
-                              "status_code=200 for a missing post; should be 404.",
-                       strict=True)
     def test_not_found_returns_404(self, client, db):
         make_user(db, email="owner@example.com")
         headers = auth_headers(client, "owner@example.com")
@@ -434,9 +426,6 @@ class TestGetPost:
         resp = client.get(f"/api/posts/{uuid.uuid4()}")
         assert resp.status_code == 401
 
-    @pytest.mark.xfail(reason="BUG (Medium): a malformed UUID path param triggers a "
-                              "DB DataError -> 500; should be a 400/422 client error.",
-                       strict=True)
     def test_invalid_uuid_returns_400(self, client, db):
         make_user(db, email="owner@example.com")
         headers = auth_headers(client, "owner@example.com")
@@ -489,17 +478,11 @@ class TestIDOR:
         resp = client.delete(f"/api/posts/{post['id']}", headers=bob)
         assert resp.status_code == 403
 
-    @pytest.mark.xfail(reason="BUG (High/IDOR): GET /api/posts/{id} performs no "
-                              "ownership check; user B can read user A's post.",
-                       strict=True)
     def test_read_other_users_post_forbidden(self, client, db):
         _, bob, post = self._two_users_and_post(client, db)
         resp = client.get(f"/api/posts/{post['id']}", headers=bob)
         assert resp.status_code in (403, 404)
 
-    @pytest.mark.xfail(reason="BUG (High/IDOR): GET /api/posts/ returns every "
-                              "user's posts; the list is not scoped to the caller.",
-                       strict=True)
     def test_list_scoped_to_caller(self, client, db):
         _, bob, _post = self._two_users_and_post(client, db)
         resp = client.get("/api/posts/", headers=bob)
